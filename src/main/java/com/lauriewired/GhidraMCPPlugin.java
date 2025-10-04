@@ -341,6 +341,14 @@ public class GhidraMCPPlugin extends Plugin {
             sendResponse(exchange, listDefinedStrings(offset, limit, filter));
         });
 
+        server.createContext("/searchFunctionsByNamespace", exchange -> {
+            Map<String, String> qparams = parseQueryParams(exchange);
+            String namespace = qparams.get("namespace");
+            int offset = parseIntOrDefault(qparams.get("offset"), 0);
+            int limit = parseIntOrDefault(qparams.get("limit"), 100);
+            sendResponse(exchange, searchFunctionsByNamespace(namespace, offset, limit));
+        });
+
         server.setExecutor(null);
         new Thread(() -> {
             try {
@@ -468,7 +476,7 @@ public class GhidraMCPPlugin extends Plugin {
         Program program = getCurrentProgram();
         if (program == null) return "No program loaded";
         if (searchTerm == null || searchTerm.isEmpty()) return "Search term is required";
-    
+
         List<String> matches = new ArrayList<>();
         for (Function func : program.getFunctionManager().getFunctions(true)) {
             String name = func.getName();
@@ -477,11 +485,55 @@ public class GhidraMCPPlugin extends Plugin {
                 matches.add(String.format("%s @ %s", name, func.getEntryPoint()));
             }
         }
-    
+
         Collections.sort(matches);
-    
+
         if (matches.isEmpty()) {
             return "No functions matching '" + searchTerm + "'";
+        }
+        return paginateList(matches, offset, limit);
+    }
+
+    /**
+     * Search for functions by namespace with detailed symbol information
+     * Returns: Name, Location, Type, Namespace, Source, Reference Count
+     */
+    private String searchFunctionsByNamespace(String namespace, int offset, int limit) {
+        Program program = getCurrentProgram();
+        if (program == null) return "No program loaded";
+        if (namespace == null || namespace.isEmpty()) return "Namespace is required";
+
+        SymbolTable symbolTable = program.getSymbolTable();
+        ReferenceManager refManager = program.getReferenceManager();
+        List<String> matches = new ArrayList<>();
+
+        // Iterate through all symbols
+        for (Symbol symbol : symbolTable.getAllSymbols(true)) {
+            // Check if symbol is a function and matches the namespace
+            if (symbol.getSymbolType() == SymbolType.FUNCTION) {
+                Namespace ns = symbol.getParentNamespace();
+                if (ns != null && ns.getName().equals(namespace)) {
+                    // Get reference count to this symbol
+                    int refCount = refManager.getReferenceCountTo(symbol.getAddress());
+
+                    // Format: "Name","Location","Type","Namespace","Source","Reference Count"
+                    String line = String.format("%s,%s,%s,%s,%s,%d",
+                        symbol.getName(),
+                        symbol.getAddress().toString(),
+                        symbol.getSymbolType().toString(),
+                        ns.getName(),
+                        symbol.getSource().toString(),
+                        refCount
+                    );
+                    matches.add(line);
+                }
+            }
+        }
+
+        Collections.sort(matches);
+
+        if (matches.isEmpty()) {
+            return "No functions found in namespace: " + namespace;
         }
         return paginateList(matches, offset, limit);
     }    

@@ -273,12 +273,12 @@ def get_function_xrefs(name: str, offset: int = 0, limit: int = 100) -> list:
 def list_strings(offset: int = 0, limit: int = 2000, filter: str = None) -> list:
     """
     List all defined strings in the program with their addresses.
-    
+
     Args:
         offset: Pagination offset (default: 0)
         limit: Maximum number of strings to return (default: 2000)
         filter: Optional filter to match within string content
-        
+
     Returns:
         List of strings with their addresses
     """
@@ -286,6 +286,27 @@ def list_strings(offset: int = 0, limit: int = 2000, filter: str = None) -> list
     if filter:
         params["filter"] = filter
     return safe_get("strings", params)
+
+@mcp.tool()
+def search_functions_by_namespace(namespace: str, offset: int = 0, limit: int = 100) -> list:
+    """
+    Search for functions within a specific namespace and return detailed symbol information.
+
+    Args:
+        namespace: The namespace to search in (e.g., "bitcraft_spacetimedb::import_reducers")
+        offset: Pagination offset (default: 0)
+        limit: Maximum number of functions to return (default: 100)
+
+    Returns:
+        List of CSV-formatted function details with fields:
+        Name, Location, Type, Namespace, Source, Reference Count
+
+    Example output:
+        import_achievement_desc_internal,ram:80574d46,FUNCTION,bitcraft_spacetimedb::import_reducers,ANALYSIS,2
+    """
+    if not namespace:
+        return ["Error: namespace is required"]
+    return safe_get("searchFunctionsByNamespace", {"namespace": namespace, "offset": offset, "limit": limit})
 
 def main():
     parser = argparse.ArgumentParser(description="MCP server for Ghidra")
